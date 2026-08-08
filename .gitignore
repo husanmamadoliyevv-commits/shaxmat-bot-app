@@ -1,0 +1,4 @@
+node_modules/
+.env
+*.log
+make_chess_bundle.js

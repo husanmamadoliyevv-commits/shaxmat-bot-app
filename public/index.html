@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Telegram Chess</title>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Socket.IO & Local Chess.js -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/chess.js"></script>
+
+  <!-- Custom Modules -->
+  <script src="i18n.js"></script>
+  <script src="themes.js"></script>
+  <script src="levels.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="app-logo">♟️</div>
+        <div class="app-title-group">
+          <h1 data-i18n="appTitle">Telegram Chess</h1>
+          <span class="status-badge" id="onlineCounter"><span data-i18n="online">Online</span>: 1</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="campaignBtn" class="btn btn-glass btn-icon" title="Campaign & Levels">
+          <span>🏆</span>
+        </button>
+        <button id="chatBtn" class="btn btn-glass btn-icon" title="Chat">
+          <span>💬</span>
+        </button>
+        <button id="settingsBtn" class="btn btn-glass btn-icon" title="Settings">
+          <span>⚙️</span>
+        </button>
+        <button id="lobbyBtn" class="btn btn-secondary btn-icon" title="Onlayn o'yinchilar">
+          <span>👥</span>
+        </button>
+        <button id="homeBtn" class="btn btn-glass btn-icon" title="Bosh Menyu">
+          <span>🏠</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN GAME SCREEN -->
+    <main class="game-screen">
+
+      <!-- OPPONENT PLAYER BAR -->
+      <div class="player-bar opponent-bar" id="opponentBar">
+        <div class="player-info">
+          <div class="avatar" id="opponentAvatar">👤</div>
+          <div class="details">
+            <span class="player-name" id="opponentName">Raqib kutilmoqda...</span>
+            <div class="captured-pieces" id="opponentCaptured"></div>
+          </div>
+        </div>
+        <div class="timer-box" id="opponentTimerBox">
+          <span class="timer-icon">⏱️</span>
+          <span class="timer-text" id="opponentTimer">05:00</span>
+        </div>
+      </div>
+
+      <!-- CHESSBOARD CONTAINER -->
+      <div class="board-wrapper">
+        <div class="board-container">
+          <div id="board" class="chess-board"></div>
+        </div>
+      </div>
+
+      <!-- MY PLAYER BAR -->
+      <div class="player-bar my-bar" id="myBar">
+        <div class="player-info">
+          <div class="avatar" id="myAvatar">👑</div>
+          <div class="details">
+            <span class="player-name" id="myName">Siz</span>
+            <div class="captured-pieces" id="myCaptured"></div>
+          </div>
+        </div>
+        <div class="timer-box" id="myTimerBox">
+          <span class="timer-icon">⏱️</span>
+          <span class="timer-text" id="myTimer">05:00</span>
+        </div>
+      </div>
+
+      <!-- GAME CONTROLS (RESIGN BUTTON & CHAT TOGGLE) -->
+      <div class="game-controls">
+        <button id="btnResign" class="btn btn-danger btn-block">
+          <span>🏳️</span> <span data-i18n="resign">Taslim bo'lish</span>
+        </button>
+      </div>
+
+    </main>
+
+    <!-- 1. LOGIN / PROFILE MODAL -->
+    <div class="modal active" id="loginModal">
+      <div class="modal-content glass-card text-center">
+        <div class="hero-logo">♟️</div>
+        <h2 data-i18n="loginTitle">Shaxmatga Kirish</h2>
+        <p data-i18n="enterName">Ismingizni kiriting:</p>
+        
+        <input type="text" id="loginNameInput" placeholder="Ismingiz..." data-i18n-placeholder="namePlaceholder" class="input-field" maxlength="20">
+        
+        <div class="avatar-selector-label" data-i18n="chooseAvatar">Avatarni tanlang:</div>
+        <div class="avatar-grid" id="avatarGrid">
+          <button class="avatar-opt active" data-avatar="👑">👑</button>
+          <button class="avatar-opt" data-avatar="🦁">🦁</button>
+          <button class="avatar-opt" data-avatar="🐉">🐉</button>
+          <button class="avatar-opt" data-avatar="🦅">🦅</button>
+          <button class="avatar-opt" data-avatar="⚡">⚡</button>
+          <button class="avatar-opt" data-avatar="🐯">🐯</button>
+          <button class="avatar-opt" data-avatar="🐺">🐺</button>
+          <button class="avatar-opt" data-avatar="🤖">🤖</button>
+        </div>
+
+        <button id="btnStartApp" class="btn btn-primary btn-block mt-20" data-i18n="startGame">
+          🚀 O'yinni Boshlash
+        </button>
+        <button id="btnQuickAI" class="btn btn-secondary btn-block mt-10" data-i18n="quickAI">
+          🤖 AI Bot bilan tezkor o'ynash
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. ONLINE PLAYERS LOBBY MODAL -->
+    <div class="modal" id="lobbyModal">
+      <div class="modal-content glass-card">
+        <div class="modal-header-flex">
+          <h3 data-i18n="onlinePlayersTitle">🌐 Onlayn O'yinchilar</h3>
+          <button class="close-btn" id="closeLobbyBtn">✖</button>
+        </div>
+        <p class="sub-text" data-i18n="inviteSub">O'yinga taklif qilish uchun o'yinchi tugmasini bosing:</p>
+        
+        <div class="online-users-list" id="onlineUsersList">
+          <div class="empty-list">Onlayn o'yinchilar qidirilmoqda...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. CHALLENGE RECEIVED MODAL -->
+    <div class="modal" id="challengeModal">
+      <div class="modal-content glass-card text-center">
+        <div class="challenge-icon">⚔️</div>
+        <h3 data-i18n="challengeTitle">O'yinga Taklif!</h3>
+        <p><strong id="challengerNameDisplay">O'yinchi</strong> sizni shaxmatga taklif qilmoqda!</p>
+        
+        <div class="modal-actions mt-20">
+          <button id="btnAcceptChallenge" class="btn btn-primary" data-i18n="accept">✅ Qabul qilish</button>
+          <button id="btnDeclineChallenge" class="btn btn-danger" data-i18n="decline">❌ Rad etish</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. MAIN MENU MODAL -->
+    <div class="modal" id="menuModal">
+      <div class="modal-content glass-card">
+        <div class="modal-header">
+          <h2 data-i18n="modesTitle">♟️ Shaxmat Rejimi</h2>
+          <p data-i18n="selectMode">O'ynash turini tanlang:</p>
+        </div>
+
+        <div class="menu-options">
+          <button id="btnOpenCampaign" class="menu-card gold-gradient">
+            <div class="menu-icon">🏆</div>
+            <div class="menu-text">
+              <h3 data-i18n="campaignTitle">Shaxmat Turlari & Levellar</h3>
+              <p data-i18n="campaignDesc">O'zbek, Turk, Arab va Rus kampaniyalari</p>
+            </div>
+          </button>
+
+          <button id="btnOpenLobby" class="menu-card primary-gradient">
+            <div class="menu-icon">👥</div>
+            <div class="menu-text">
+              <h3 data-i18n="onlineLobby">Onlayn O'yinchilar Ro'yxati</h3>
+              <p data-i18n="onlineLobbyDesc">Onlayn odamlarga taklif yuborib o'ynash</p>
+            </div>
+          </button>
+
+          <button id="btnPlayAI" class="menu-card dark-gradient">
+            <div class="menu-icon">🤖</div>
+            <div class="menu-text">
+              <h3 data-i18n="playAI">Sun'iy Intelekt (AI) Bilan O'ynash</h3>
+              <p data-i18n="playAIDesc">Bot bilan o'yin rejimi</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. CAMPAIGN & LEVEL MAPS MODAL -->
+    <div class="modal" id="campaignModal">
+      <div class="modal-content glass-card campaign-card">
+        <div class="modal-header-flex">
+          <h3>🏆 Levellar Kampaniyasi</h3>
+          <button class="close-btn" id="closeCampaignBtn">✖</button>
+        </div>
+
+        <!-- Variant Tabs -->
+        <div class="variant-tabs">
+          <button class="tab-btn active" data-variant="uzbek">🇺🇿 O'zbek (50)</button>
+          <button class="tab-btn" data-variant="turkish">🇹🇷 Turk (30)</button>
+          <button class="tab-btn" data-variant="arabic">🇸🇦 Arab (20)</button>
+          <button class="tab-btn" data-variant="russian">🇷🇺 Rus (30)</button>
+        </div>
+
+        <div class="campaign-stats-bar">
+          <span id="campaignVariantName">🇺🇿 O'zbek Shaxmati</span>
+          <span class="stars-badge" id="campaignStarsBadge">⭐ 0/150</span>
+        </div>
+
+        <!-- Grid of Levels -->
+        <div class="levels-grid" id="levelsGrid">
+          <!-- Dynamically Generated Levels -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. SETTINGS MODAL (10 LANGUAGES & THEMES) -->
+    <div class="modal" id="settingsModal">
+      <div class="modal-content glass-card">
+        <div class="modal-header-flex">
+          <h3 data-i18n="themeSettings">🎨 Mavzular & Ranglar</h3>
+          <button class="close-btn" id="closeSettingsBtn">✖</button>
+        </div>
+
+        <!-- Language Selector -->
+        <div class="setting-group mt-10">
+          <label class="setting-label" data-i18n="langSettings">🌐 Tilni Tanlang:</label>
+          <select id="langSelect" class="input-select">
+            <option value="uz">🇺🇿 O'zbekcha</option>
+            <option value="ru">🇷🇺 Русский</option>
+            <option value="en">🇬🇧 English</option>
+            <option value="es">🇪🇸 Español</option>
+            <option value="fr">🇫🇷 Français</option>
+            <option value="tr">🇹🇷 Türkçe</option>
+            <option value="ar">🇸🇦 العربية</option>
+            <option value="de">🇩🇪 Deutsch</option>
+            <option value="zh">🇨🇳 中文</option>
+            <option value="ja">🇯🇵 日本語</option>
+          </select>
+        </div>
+
+        <!-- Board Theme Selector -->
+        <div class="setting-group mt-14">
+          <label class="setting-label" data-i18n="boardTheme">Taxta Mavzusi:</label>
+          <div class="theme-grid" id="boardThemeGrid">
+            <button class="theme-btn active" data-board="wood" data-i18n="wood">🪵 Klassik Yog'och</button>
+            <button class="theme-btn" data-board="marble" data-i18n="marble">🏛️ Zamonaviy Mermer</button>
+            <button class="theme-btn" data-board="neon" data-i18n="neon">⚡ Neon Cyberpunk</button>
+            <button class="theme-btn" data-board="emerald" data-i18n="emerald">💎 Zümrüt</button>
+            <button class="theme-btn" data-board="darkGlass" data-i18n="darkGlass">🌌 To'q Shisha</button>
+          </div>
+        </div>
+
+        <!-- Piece Theme Selector -->
+        <div class="setting-group mt-14">
+          <label class="setting-label" data-i18n="pieceTheme">Donachalar Rangi:</label>
+          <div class="theme-grid" id="pieceThemeGrid">
+            <button class="theme-btn active" data-piece="classic">⚪ Klassik Oq/Qora</button>
+            <button class="theme-btn" data-piece="gold" data-i18n="gold">👑 Qirollik Oltini</button>
+            <button class="theme-btn" data-piece="neon">⚡ Neon Tsian/Pushti</button>
+            <button class="theme-btn" data-piece="emerald">💎 Zümrüt/Lal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. REAL-TIME CHAT MODAL -->
+    <div class="modal" id="chatModal">
+      <div class="modal-content glass-card chat-card">
+        <div class="modal-header-flex">
+          <h3>💬 Chat</h3>
+          <button class="close-btn" id="closeChatBtn">✖</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-system-msg">Hozircha xabarlar yo'q... Raqibingizga salom yo'llang!</div>
+        </div>
+
+        <!-- Quick Emojis -->
+        <div class="quick-emojis">
+          <button class="emoji-btn" data-emoji="👏">👏</button>
+          <button class="emoji-btn" data-emoji="🔥">🔥</button>
+          <button class="emoji-btn" data-emoji="♟️">♟️</button>
+          <button class="emoji-btn" data-emoji="😂">😂</button>
+          <button class="emoji-btn" data-emoji="🤝">🤝</button>
+          <button class="emoji-btn" data-emoji="👑">👑</button>
+        </div>
+
+        <div class="chat-input-bar">
+          <input type="text" id="chatInput" class="input-field chat-field" placeholder="Xabar yozing..." data-i18n-placeholder="typeMsg" maxlength="150">
+          <button id="sendChatBtn" class="btn btn-primary" data-i18n="send">Yuborish</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAWN PROMOTION MODAL -->
+    <div class="modal" id="promotionModal">
+      <div class="modal-content glass-card text-center">
+        <h3 data-i18n="pawnPromotion">👑 Piyodani almashtirish</h3>
+        <div class="promotion-options">
+          <button class="promo-btn" data-piece="q" data-i18n="queen">♛ Farzin</button>
+          <button class="promo-btn" data-piece="r" data-i18n="rook">♜ Rux</button>
+          <button class="promo-btn" data-piece="b" data-i18n="bishop">♝ Fil</button>
+          <button class="promo-btn" data-piece="n" data-i18n="knight">♞ Ot</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div class="modal" id="gameOverModal">
+      <div class="modal-content glass-card text-center">
+        <div class="result-icon" id="resultIcon">🏆</div>
+        <h2 id="resultTitle" data-i18n="gameOver">O'yin Yakunlandi!</h2>
+        <p id="resultMessage">Oq donalar g'alaba qozondi!</p>
+        
+        <div class="modal-actions mt-20 flex-column gap-10">
+          <button id="btnNextLevel" class="btn btn-secondary btn-block hidden" data-i18n="nextLevel">Keyingi Level 🚀</button>
+          <button id="btnNewGame" class="btn btn-primary btn-block" data-i18n="mainMenu">Bosh menyu</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
